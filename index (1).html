@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ruta Ferrol</title>
+<meta name="theme-color" content="#e4002b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e3e3e3,#2a2a2a);--red:#e4002b;--card:light-dark(#f5f5f5,#1a1a1a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:16px 16px 48px}
+button,a.btn{font:inherit;font-weight:700;min-height:48px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+button:disabled{opacity:.45}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+header{border-top:6px solid var(--ink);padding-top:10px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(28px,7vw,40px);line-height:1.05;margin:0;font-weight:800}
+#prog{color:var(--mut);font-weight:600}
+.bar{height:8px;background:var(--line);border-radius:4px;margin:12px 0 18px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red);width:0}
+h2{font-size:22px;margin:0 0 4px}
+h3{font-size:14px;color:var(--mut);margin:0 0 6px;font-weight:600}
+.note{color:var(--mut);font-size:13px;margin-top:18px}
+.say{background:var(--card);border-radius:12px;padding:12px;margin:0 0 14px}
+.say label{font-weight:700;display:block;margin-bottom:6px}
+.sayrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+textarea,input[type=search],input[type=time]{font:inherit;font-size:16px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+#mic{min-width:56px;font-size:22px}#mic.on{background:var(--red);border-color:var(--red);color:#fff}
+.mk{width:100%;margin-top:8px;background:var(--ink);color:var(--bg)}
+#vres{margin:8px 0 0;font-size:14px}
+.row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;align-items:center}.row button{flex:1;border-width:1px;font-weight:600}
+.dep{display:flex;gap:10px;align-items:center;margin:0 0 12px}.dep label{font-weight:700}.dep input{width:auto}
+#plist,#list{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+#plist{margin-bottom:12px}
+#prep{padding-bottom:90px}
+#plist label{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;min-height:52px;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+#plist input{width:24px;height:24px;accent-color:var(--red)}
+.t{font-weight:700;display:block}.a{color:var(--mut);font-size:14px;display:block}
+.tram{font-size:13px;font-weight:700;padding:14px 4px 4px;color:var(--mut)}
+.go-bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:var(--bg);border-top:1px solid var(--line);z-index:500}
+.go-bar button{width:100%;max-width:608px;display:flex;margin:0 auto;background:var(--red);color:#fff;border-color:var(--red);font-size:18px}
+#now{background:var(--red);color:#fff;border-radius:16px;padding:20px 18px}
+#now .n{font-size:64px;line-height:1;font-weight:800}
+#now h2{font-size:clamp(26px,6vw,34px);line-height:1.1;margin:6px 0 4px}
+#now p{margin:2px 0}
+#now .acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
+#now .go{grid-column:1/-1;background:#fff;color:var(--red);border-color:#fff;font-size:18px}
+#now .acts button{background:transparent;color:#fff;border-color:#fff}
+#now.fin{background:var(--ink);color:var(--bg)}
+.msg{background:var(--card);border-left:4px solid var(--red);border-radius:8px;padding:10px 12px;margin:12px 0;font-size:14px}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:14px 0 22px}
+.tools button,.tools a{font-weight:600;border-width:1px}
+.wide{grid-column:1/-1}
+.seg[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#list li{border-bottom:1px solid var(--line)}
+#list li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:56px;padding:8px 4px;cursor:pointer}
+.k{font-weight:800;font-size:20px}
+.s{font-size:13px;font-weight:700;color:var(--mut);text-align:right}
+#list li.cur{background:var(--card)}#list li.cur .k,#list li.cur .s{color:var(--red)}
+#list li.d .t,#list li.d .k{text-decoration:line-through;color:var(--mut)}
+#list li.x .t,#list li.x .k{color:var(--mut);font-style:italic}
+#map{height:340px;border-radius:12px;margin:0 0 16px;border:1px solid var(--line)}
+.pin{background:var(--red);color:#fff;border:2px solid #fff;border-radius:50%;width:28px!important;height:28px!important;display:flex;align-items:center;justify-content:center;font:700 13px system-ui;box-shadow:0 1px 4px rgb(0 0 0/.4)}
+.pin.done{background:#888}.pin.home{background:#111}
+#sumt{white-space:pre-wrap;font-size:14px;background:var(--card);border-radius:10px;padding:12px;margin:0}
+#dlg{position:fixed;inset:0;background:rgb(0 0 0/.5);display:none;align-items:flex-end;justify-content:center;padding:16px;z-index:1000}
+#dlg.on{display:flex}#dlg>div{background:var(--bg);border-radius:16px;padding:18px;max-width:420px;width:100%}
+#dlg p{margin:0 0 14px;font-weight:600}#dlg .r{display:grid;gap:10px}
+#load{padding:40px 0;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Ruta Ferrol</h1><span id="prog"></span></header>
+<div class="bar"><i id="pbar"></i></div>
+<p id="load">Cargando…</p>
+<section id="setup" hidden>
+<h2>Carga la lista de clientes</h2>
+<p>Por privacidad, la lista de clientes no está en internet: se guarda solo en este móvil. Elige el archivo <b>clientes.json</b> que te han pasado (por WhatsApp o correo).</p>
+<label class="btn" style="width:100%;border:2px solid var(--ink);border-radius:10px;min-height:52px;display:flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer;background:var(--red);color:#fff;border-color:var(--red)">Elegir archivo clientes.json<input id="file1" type="file" hidden></label>
+<p id="serr" class="note" aria-live="polite"></p>
+</section>
+
+<section id="prep" hidden>
+<h2>Pedidos de hoy</h2>
+<div class="say"><label for="vt">Di o escribe los clientes con pedido</label>
+<div class="sayrow"><textarea id="vt" rows="2" placeholder="Por ejemplo: O Pincho, Néboa y Tyche"></textarea><button id="mic" hidden aria-label="Dictar">🎤</button></div>
+<button id="mark" class="mk">Marcar estos clientes</button><p id="vres" aria-live="polite"></p></div>
+<div class="dep"><label for="dep">Salida del almacén</label><input id="dep" type="time" value="10:00"></div>
+<input id="q" type="search" placeholder="Buscar cliente o calle" autocomplete="off">
+<div class="row"><button id="all">Marcar todos</button><button id="none">Quitar todos</button></div>
+<ol id="plist"></ol>
+<p class="note">¿Te han pasado una lista de clientes nueva? <label style="color:var(--red);font-weight:700;cursor:pointer;text-decoration:underline">Cargar clientes.json<input id="file2" type="file" hidden></label> <span id="lres" aria-live="polite"></span></p>
+<div class="go-bar"><button id="start" disabled>Hacer ruta</button></div>
+</section>
+
+<section id="run" hidden>
+<section id="now" aria-live="polite"></section>
+<div id="warn"></div>
+<div class="tools">
+<a class="btn wide" id="mapsnext" target="_blank" rel="noopener" href="#">Abrir las próximas paradas en Google Maps</a>
+<button id="mopt" class="seg">Ruta optimizada</button><button id="mbase" class="seg">Orden de la ruta base</button>
+<button id="showmap" class="wide">Ver mapa</button>
+<button id="undo">Deshacer</button><button id="edit">Cambiar pedidos</button>
+<button id="reset" class="wide">Empezar día nuevo</button>
+</div>
+<div id="map" hidden></div>
+<h3>Ruta de hoy · toca un cliente para cambiarlo o moverlo</h3>
+<ol id="list"></ol>
+<section style="margin-top:24px"><h3>Horas de entrega</h3><pre id="sumt"></pre>
+<div class="tools"><button id="copy" class="wide">Copiar resumen para WhatsApp</button><button id="past" class="wide">Ver días anteriores</button></div>
+<p id="copied" class="note" aria-live="polite"></p></section>
+<p class="note">El avance se guarda en este móvil. Cada día de reparto pulsa «Empezar día nuevo» y marca los pedidos de ese día.</p>
+</section>
+
+<div id="dlg" role="dialog" aria-modal="true"><div><p id="dq"></p><div class="r" id="dr"></div></div></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const KEY="rutaFerrol.app.v1",STOP_MIN=7;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+const fecha=t=>{const d=new Date(t);return ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][d.getDay()]+" "+d.getDate()+"/"+(d.getMonth()+1)+"/"+d.getFullYear()};
+const where=o=>o.lat!=null&&o.lng!=null?o.lat+","+o.lng:o.a;
+const nav=o=>"https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="+encodeURIComponent(where(o));
+let ALL=[],BY={},DEP=null,hist=[],map=null,layer=null;
+let S={mode:"prep",sel:[],ord:[],st:{},pick:null,tm:{},days:[],eta:{},dep:"10:00",opt:""};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function snap(){hist.push(JSON.stringify(S));if(hist.length>50)hist.shift()}
+
+async function init(){
+ let data=null;try{data=JSON.parse(localStorage.getItem(KEY+".data"))}catch(e){}
+ if(!data){$("load").hidden=true;$("setup").hidden=false;return}
+ useData(data);
+}
+function useData(data){
+ DEP={id:"alm",n:data.almacen.nombre,a:data.almacen.direccion,lat:data.almacen.lat,lng:data.almacen.lng};
+ ALL=data.clientes.map((c,i)=>({id:String(c.id),n:c.nombre,a:c.direccion,t:c.zona||"",x:c.nota||"",lat:c.lat,lng:c.lng,i}));
+ BY={};ALL.forEach(o=>BY[o.id]=o);
+ try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&o.sel)S=Object.assign(S,o)}catch(e){}
+ S.sel=S.sel.filter(id=>BY[id]);S.ord=S.ord.filter(id=>BY[id]);
+ $("dep").value=S.dep||"10:00";$("load").hidden=true;$("setup").hidden=true;show();setupMic();
+}
+function readList(file,done){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.almacen||!Array.isArray(d.clientes))throw 0;
+  localStorage.setItem(KEY+".data",JSON.stringify(d));done(null,d)}catch(e){done("Ese archivo no es una lista de clientes válida.")}};r.readAsText(file)}
+$("file1").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;readList(f,(err,d)=>{if(err){$("serr").textContent=err;return}useData(d)})});
+$("file2").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;readList(f,(err,d)=>{$("lres").textContent=err||"Lista actualizada: "+d.clientes.length+" clientes.";if(!err){useData(d)}});e.target.value=""});
+function show(){$("prep").hidden=S.mode!=="prep";$("run").hidden=S.mode!=="run";S.mode==="prep"?drawPrep():drawRun()}
+
+/* ---------- pedidos de hoy ---------- */
+function drawPrep(){
+ const q=$("q").value.trim().toLowerCase(),sel=new Set(S.sel);let html="",last="";
+ ALL.forEach(o=>{if(q&&!(o.n+" "+o.a).toLowerCase().includes(q))return;
+  if(o.t!==last){last=o.t;html+='<li class="tram">'+esc(o.t)+'</li>'}
+  html+='<li><label><input type="checkbox" data-id="'+esc(o.id)+'"'+(sel.has(o.id)?" checked":"")+'><span><span class="t">'+esc(o.n)+'</span><span class="a">'+esc(o.a)+'</span></span></label></li>'});
+ $("plist").innerHTML=html||'<li class="tram">Ningún cliente coincide con la búsqueda</li>';
+ $("prog").textContent=S.sel.length+" con pedido";$("pbar").style.width=(S.sel.length/ALL.length*100)+"%";
+ const b=$("start");b.disabled=!S.sel.length;b.textContent=S.sel.length?"Hacer ruta con "+S.sel.length+(S.sel.length===1?" cliente":" clientes"):"Marca al menos un cliente";
+}
+$("q").addEventListener("input",drawPrep);
+$("dep").addEventListener("change",()=>{S.dep=$("dep").value||"10:00";save()});
+$("plist").addEventListener("change",e=>{const c=e.target.closest("input[data-id]");if(!c)return;const id=c.dataset.id;
+ S.sel=S.sel.filter(x=>x!==id);if(c.checked)S.sel.push(id);save();drawPrep()});
+$("all").onclick=()=>{S.sel=ALL.map(o=>o.id);save();drawPrep()};
+$("none").onclick=()=>{S.sel=[];save();drawPrep()};
+
+/* marcar por voz o texto */
+const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\(.*?\)/g," ").replace(/[^a-z0-9ñ ]+/g," ").replace(/\b(bar|cafe|cafeteria|restaurante|meson|hotel|el|la|los|las|o|a|de|do|da)\b/g," ").replace(/\s+/g," ").trim();
+const grams=s=>{const g=new Set(),t=" "+s+" ";for(let i=0;i<t.length-1;i++)g.add(t.slice(i,i+2));return g};
+function keysOf(o){const alt=[o.n];const m=o.n.match(/\((.*?)\)/);if(m)alt.push(m[1]);const k=alt.map(norm).filter(Boolean);
+ k.slice().forEach(x=>x.split(" ").forEach(w=>{if(w.length>=4&&!["naron","ferrol","cafe"].includes(w))k.push(w)}));return k}
+function best(chunk){const c=norm(chunk);if(!c)return null;const gc=grams(c);let top=null,ts=0;
+ ALL.forEach(o=>keysOf(o).forEach(k=>{let s;if(k===c)s=2;else if(k.includes(c)||c.includes(k))s=1.2;else{const gk=grams(k);let n=0;gc.forEach(x=>{if(gk.has(x))n++});s=2*n/(gc.size+gk.size)}
+  if(s>ts){ts=s;top=o}}));return ts>=0.55?top:null}
+$("mark").onclick=()=>{const txt=$("vt").value;if(!txt.trim())return;
+ const parts=txt.split(/,|;|\.|\n|\by\b|\be\b|\btambien\b|\btambién\b/i).map(s=>s.trim()).filter(Boolean);
+ const ok=[],bad=[];parts.forEach(p=>{const o=best(p);if(o){if(!S.sel.includes(o.id))S.sel.push(o.id);if(!ok.includes(o.n))ok.push(o.n)}else bad.push(p)});
+ save();drawPrep();$("vres").textContent=(ok.length?"Marcados: "+ok.join(", ")+".":"")+(bad.length?" No encontrados: "+bad.join(", ")+". Búscalos abajo.":"");
+ if(ok.length)$("vt").value=""};
+function setupMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+ const m=$("mic");m.hidden=false;let rec=null,base="";
+ m.onclick=()=>{if(rec){rec.stop();return}
+  rec=new SR();rec.lang="es-ES";rec.interimResults=true;rec.continuous=true;base=$("vt").value.trim();
+  rec.onresult=e=>{let fin="",tmp="";for(let i=e.resultIndex;i<e.results.length;i++){(e.results[i].isFinal?(fin+=e.results[i][0].transcript+" "):(tmp+=e.results[i][0].transcript))}
+   if(fin)base=(base+" "+fin).trim();$("vt").value=(base+" "+tmp).trim()};
+  rec.onend=()=>{rec=null;m.classList.remove("on")};rec.onerror=()=>{};
+  try{rec.start();m.classList.add("on")}catch(e){rec=null}}}
+
+/* ---------- optimizar ---------- */
+const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+function localOrder(list){/* vecino más cercano + 2-opt por distancia en línea recta */
+ let rest=list.slice(),cur=DEP,ord=[];while(rest.length){let bi=0,bd=1e9;rest.forEach((o,i)=>{const d=hav(cur,o);if(d<bd){bd=d;bi=i}});cur=rest.splice(bi,1)[0];ord.push(cur)}
+ const P=[DEP].concat(ord,[DEP]);let imp=true;
+ while(imp){imp=false;for(let i=1;i<P.length-2;i++)for(let j=i+1;j<P.length-1;j++){const d=hav(P[i-1],P[i])+hav(P[j],P[j+1])-hav(P[i-1],P[j])-hav(P[i],P[j+1]);if(d>1e-6){P.splice(i,j-i+1,...P.slice(i,j+1).reverse());imp=true}}}
+ return P.slice(1,-1)}
+async function osrmOrder(list){
+ const pts=[DEP].concat(list,[DEP]),coords=pts.map(o=>o.lng+","+o.lat).join(";");
+ const url="https://router.project-osrm.org/trip/v1/driving/"+coords+"?source=first&destination=last&roundtrip=false&overview=false";
+ const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),15000);
+ const r=await fetch(url,{signal:ctl.signal});clearTimeout(tm);if(!r.ok)throw new Error("http");const j=await r.json();if(j.code!=="Ok")throw new Error(j.code);
+ const order=pts.map((o,i)=>({o,k:j.waypoints[i].waypoint_index})).sort((a,b)=>a.k-b.k).map(x=>x.o).slice(1,-1);
+ const legs=j.trips[0].legs.map(l=>l.duration);return {order,legs}}
+function etas(order,legs){if(!legs&&(DEP.lat==null||order.some(o=>o.lat==null)))return {};const [h,m]=(S.dep||"10:00").split(":").map(Number);const d=new Date();d.setHours(h,m,0,0);let t=d.getTime();const out={};
+ order.forEach((o,i)=>{const sec=legs?legs[i]:hav(i?order[i-1]:DEP,o)*1.4/30*3600;t+=sec*1000;out[o.id]=t;t+=STOP_MIN*60000});return out}
+async function optimize(ids){
+ const list=ids.map(id=>BY[id]);const geo=list.filter(o=>o.lat!=null&&o.lng!=null),nogeo=list.filter(o=>o.lat==null||o.lng==null);
+ let order,legs=null,how;
+ if(DEP.lat==null||geo.length<2){order=list.slice().sort((a,b)=>a.i-b.i);how="base";S.why="nogeo"}
+ else{try{const r=await osrmOrder(geo);order=r.order;legs=r.legs;how="osrm"}catch(e){order=localOrder(geo);how="local"}
+  nogeo.forEach(o=>{let p=order.findIndex(x=>x.i>o.i);if(p<0)p=order.length;order.splice(p,0,o)});if(nogeo.length)legs=null}
+ S.ord=order.map(o=>o.id);S.eta=etas(order,legs);S.opt=how;S.nogeo=nogeo.map(o=>o.n)}
+$("start").onclick=async()=>{const b=$("start");b.disabled=true;b.textContent="Calculando la mejor ruta…";
+ const sel=new Set(S.sel);Object.keys(S.st).forEach(k=>{if(!sel.has(k)){delete S.st[k];delete S.tm[k]}});
+ const done=S.ord.filter(id=>sel.has(id)&&S.st[id]),todo=S.sel.filter(id=>!S.st[id]);
+ await optimize(todo);S.ord=done.concat(S.ord);S.pick=null;S.mode="run";save();show();window.scrollTo(0,0)};
+async function switchTo(mode){const b1=$("mopt"),b2=$("mbase");b1.disabled=b2.disabled=true;snap();
+ const done=S.ord.filter(id=>S.st[id]),todo=S.ord.filter(id=>!S.st[id]);
+ if(mode==="base"){const order=todo.map(id=>BY[id]).sort((a,b)=>a.i-b.i);S.ord=done.concat(order.map(o=>o.id));S.opt="base";S.why="pick";S.nogeo=[];
+  if(!done.length)S.eta=etas(order,null);else{const keep=S.dep,n=new Date();S.dep=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0");S.eta=etas(order,null);S.dep=keep}}
+ else{const keep=S.dep;if(done.length){const n=new Date();S.dep=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0")}
+  b1.textContent="Calculando…";await optimize(todo);S.dep=keep;S.ord=done.concat(S.ord);b1.textContent="Ruta optimizada"}
+ S.pick=null;save();b1.disabled=b2.disabled=false;drawRun()}
+$("mopt").onclick=()=>switchTo("opt");
+$("mbase").onclick=()=>switchTo("base");
+/* ---------- ruta ---------- */
+const route=()=>S.ord.map(id=>BY[id]).filter(Boolean);
+const cur=()=>{const r=route();if(S.pick&&!S.st[S.pick]){const i=r.findIndex(o=>o.id===S.pick);if(i>=0)return i}return r.findIndex(o=>!S.st[o.id])};
+function resumen(){const r=route();const f=Object.values(S.tm)[0];let t="Reparto Ruta Ferrol"+(f?" · "+fecha(f):"")+"\n";
+ r.forEach((o,i)=>{const v=S.st[o.id];t+=(i+1)+". "+o.n+" — "+(v==="d"?"entregado "+(S.tm[o.id]?hm(S.tm[o.id]):""):v==="x"?"no entregado":"pendiente")+"\n"});return t}
+function drawRun(){
+ const r=route(),c=cur(),done=r.filter(o=>S.st[o.id]).length;
+ $("prog").textContent=done+" de "+r.length+" hechas";$("pbar").style.width=(r.length?done/r.length*100:0)+"%";
+ const now=$("now");
+ if(c<0){now.className="fin";now.innerHTML='<h2>Ruta terminada</h2><p>Vuelta al almacén. Abajo tienes las horas de entrega.</p><div class="acts"><a class="btn go" href="'+esc(nav(DEP))+'" target="_blank" rel="noopener">Volver al almacén</a></div>'}
+ else{const o=r[c];now.className="";const eta=S.eta&&S.eta[o.id]?'<p>Llegada prevista: <b>'+hm(S.eta[o.id])+'</b></p>':'';
+  now.innerHTML='<div class="n">'+(c+1)+'</div><p>'+esc(o.t)+'</p><h2>'+esc(o.n)+'</h2><p>'+esc(o.a)+'</p>'+eta+(o.x?'<p><b>'+esc(o.x)+'</b></p>':'')+
+  '<div class="acts"><a class="btn go" href="'+esc(nav(o))+'" target="_blank" rel="noopener">Ir con Google Maps</a><button data-v="d" data-id="'+esc(o.id)+'">Entregado</button><button data-v="x" data-id="'+esc(o.id)+'">No se entrega</button></div>'}
+ $("mopt").setAttribute("aria-pressed",S.opt==="osrm"||S.opt==="local");$("mbase").setAttribute("aria-pressed",S.opt==="base");
+ let w="";
+ if(S.opt==="osrm")w+='<div class="msg">Ruta optimizada con distancias reales por carretera.</div>';
+ else if(S.opt==="local")w+='<div class="msg">Sin conexión con el servidor de rutas: orden calculado por cercanía en línea recta. Pulsa «Optimizar otra vez» cuando tengas cobertura.</div>';
+ else if(S.opt==="base")w+='<div class="msg">'+(S.why==="nogeo"?"Ruta en el orden de la ruta base (faltan las posiciones de los clientes en el mapa).":"Ruta en el orden de la ruta base, por zonas. Pulsa «Ruta optimizada» para que la calcule por carretera.")+'</div>';
+ if(S.nogeo&&S.nogeo.length)w+='<div class="msg">Sin posición en el mapa, colocados por zona: '+esc(S.nogeo.join(", "))+'.</div>';
+ r.forEach(o=>{if(!S.st[o.id]&&/hasta las (\d{1,2}):(\d{2})/.test(o.x)&&S.eta[o.id]){const m=o.x.match(/hasta las (\d{1,2}):(\d{2})/),d=new Date(S.eta[o.id]);if(d.getHours()*60+d.getMinutes()>(+m[1])*60+(+m[2]))w+='<div class="msg"><b>Ojo:</b> llegarías a '+esc(o.n)+' a las '+hm(S.eta[o.id])+' y solo recibe hasta las '+m[1]+':'+m[2]+'. Tócalo en la lista y súbelo de puesto.</div>'}});
+ $("warn").innerHTML=w;
+ const p=r.filter(o=>!S.st[o.id]);const nx=(c>=0?[r[c]].concat(p.filter(o=>o.id!==r[c].id)):[]).slice(0,10);const mp=$("mapsnext");
+ if(nx.length){const dest=nx[nx.length-1],wp=nx.slice(0,-1);mp.href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="+encodeURIComponent(where(dest))+(wp.length?"&waypoints="+encodeURIComponent(wp.map(where).join("|")):"");mp.textContent="Abrir las próximas "+nx.length+" paradas en Google Maps";mp.style.visibility=""}else mp.style.visibility="hidden";
+ let html="",last="";
+ r.forEach((o,i)=>{if(o.t!==last&&S.opt==="base"){last=o.t;html+='<li class="tram">'+esc(o.t)+'</li>'}
+  const v=S.st[o.id],cl=i===c?"cur":v||"",eta=S.eta&&S.eta[o.id]?"≈ "+hm(S.eta[o.id]):"";
+  html+='<li class="'+cl+'"><button data-id="'+esc(o.id)+'"><span class="k">'+(i+1)+'</span><span><span class="t">'+esc(o.n)+'</span><span class="a">'+esc(o.a)+(o.x?' · '+esc(o.x):'')+'</span></span><span class="s">'+(v==="d"?(S.tm[o.id]?hm(S.tm[o.id]):"Hecha"):v==="x"?"No entregada":(i===c?"Ahora<br>":"")+eta)+'</span></button></li>'});
+ $("list").innerHTML=html;$("sumt").textContent=resumen();if(!$("map").hidden)drawMap();
+}
+function drawMap(){if(!window.L)return;
+ if(!map){map=L.map("map");L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map)}
+ if(layer)layer.remove();layer=L.layerGroup().addTo(map);const pts=[];
+ const icon=(txt,cls)=>L.divIcon({className:"",html:'<div class="pin '+cls+'">'+txt+'</div>',iconSize:[28,28],iconAnchor:[14,14]});
+ if(DEP.lat!=null){L.marker([DEP.lat,DEP.lng],{icon:icon("⌂","home")}).addTo(layer).bindPopup(esc(DEP.n));pts.push([DEP.lat,DEP.lng])}
+ route().forEach((o,i)=>{if(o.lat==null)return;const ll=[o.lat,o.lng];pts.push(ll);L.marker(ll,{icon:icon(i+1,S.st[o.id]?"done":"")}).addTo(layer).bindPopup((i+1)+". "+esc(o.n))});
+ if(pts.length>1)L.polyline(pts,{color:"#e4002b",weight:3,opacity:.6}).addTo(layer);
+ if(pts.length)map.fitBounds(pts,{padding:[30,30]});setTimeout(()=>map.invalidateSize(),50)}
+$("showmap").onclick=()=>{const m=$("map");m.hidden=!m.hidden;$("showmap").textContent=m.hidden?"Ver mapa":"Ocultar mapa";if(!m.hidden)drawMap()};
+function mark(id,v){snap();if(v)S.st[id]=v;else delete S.st[id];if(v==="d")S.tm[id]=Date.now();else delete S.tm[id];if(S.pick===id)S.pick=null;save();drawRun()}
+function move(id,d){snap();const i=S.ord.indexOf(id),j=i+d;if(i<0||j<0||j>=S.ord.length)return;[S.ord[i],S.ord[j]]=[S.ord[j],S.ord[i]];save();drawRun()}
+const dlg=$("dlg");
+function ask(q,opts){$("dq").textContent=q;const r=$("dr");r.innerHTML="";
+ opts.forEach(([l,f])=>{const b=document.createElement("button");b.textContent=l;b.onclick=()=>{dlg.classList.remove("on");f&&f()};r.appendChild(b)});dlg.classList.add("on");r.firstChild.focus()}
+$("now").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(b)mark(b.dataset.id,b.dataset.v)});
+$("list").addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(!b)return;const id=b.dataset.id,o=BY[id],i=S.ord.indexOf(id),opts=[];
+ if(S.st[id])opts.push(["Volver a dejarla pendiente",()=>mark(id,null)]);
+ else{opts.push(["Ir a esta ahora",()=>{snap();S.pick=id;save();drawRun();window.scrollTo({top:0,behavior:"smooth"})}]);opts.push(["Marcar entregada",()=>mark(id,"d")])}
+ if(i>0)opts.push(["Subir un puesto",()=>move(id,-1)]);
+ if(i<S.ord.length-1)opts.push(["Bajar un puesto",()=>move(id,1)]);
+ opts.push(["Quitar de la ruta de hoy",()=>{snap();S.ord=S.ord.filter(x=>x!==id);S.sel=S.sel.filter(x=>x!==id);delete S.st[id];delete S.tm[id];if(S.pick===id)S.pick=null;save();drawRun()}]);
+ opts.push(["Cancelar",null]);ask(o.n,opts)});
+$("undo").onclick=()=>{const p=hist.pop();if(!p)return;S=JSON.parse(p);save();show()};
+$("edit").onclick=()=>{S.mode="prep";save();show();window.scrollTo(0,0)};
+$("reset").onclick=()=>ask("¿Empezar un día nuevo? El resumen de hoy se guarda en «Ver días anteriores».",[["Sí, empezar día nuevo",()=>{snap();const days=S.days||[];if(Object.keys(S.st).length)days.unshift(resumen());S={mode:"prep",sel:[],ord:[],st:{},pick:null,tm:{},days:days.slice(0,30),eta:{},dep:S.dep,opt:""};save();$("q").value="";show();window.scrollTo(0,0)}],["Cancelar",null]]);
+dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.classList.remove("on")});
+$("copy").onclick=()=>{navigator.clipboard.writeText(resumen()).then(()=>{$("copied").textContent="Copiado. Pégalo en WhatsApp."}).catch(()=>{$("copied").textContent="No se pudo copiar: mantén pulsado el resumen y cópialo a mano."})};
+$("past").onclick=()=>{const d=S.days||[];$("sumt").textContent=d.length?d.join("\n"):"Todavía no hay días anteriores guardados.";$("copied").textContent=d.length?"Mostrando los días anteriores. Al marcar otra entrega vuelve a salir el de hoy.":""};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+init();
+}
+</script>
+</body>
+</html>
