@@ -156,7 +156,7 @@ $("pwf").addEventListener("submit",async e=>{e.preventDefault();const pw=$("pw")
  catch(x){$("serr").textContent="Contraseña incorrecta."}});
 function useData(data){
  DEP={id:"alm",n:data.almacen.nombre,a:data.almacen.direccion,lat:data.almacen.lat,lng:data.almacen.lng};
- ALL=data.clientes.map((c,i)=>({id:String(c.id),n:c.nombre,a:c.direccion,t:c.zona||"",x:c.nota||"",lat:c.lat,lng:c.lng,i}));
+ ALL=data.clientes.map((c,i)=>({id:String(c.id),n:c.nombre,a:c.direccion,t:c.zona||"",x:c.nota||"",lat:c.lat,lng:c.lng,d:toMin(c.desde),h:toMin(c.hasta),i}));
  BY={};ALL.forEach(o=>BY[o.id]=o);KEYS=null;
  try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&o.sel)S=Object.assign(S,o)}catch(e){}
  S.sel=S.sel.filter(id=>BY[id]);S.ord=S.ord.filter(id=>BY[id]);
@@ -187,7 +187,7 @@ const GEN=new Set(["casa","gran","club","campo","bodega","naron","ferrol","antes
 const toks=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9ñ ]+/g," ").split(/\s+/).filter(w=>w&&!STOP.has(w));
 const grams=s=>{const g=new Set(),t=" "+s+" ";for(let i=0;i<t.length-1;i++)g.add(t.slice(i,i+2));return g};
 const dice=(a,b)=>{if(a===b)return 1;const ga=grams(a),gb=grams(b);let n=0;ga.forEach(x=>{if(gb.has(x))n++});return 2*n/(ga.size+gb.size)};
-function keysOf(o){const full=o.n.replace(/\(.*?\)/g,"").replace(/^7 /,"siete ");const alt=[full];const m=o.n.match(/\(([^)]*)\)/);if(m&&!/^antes/i.test(m[1]))alt.push(m[1]);
+function keysOf(o){const full=o.n.replace(/\(.*?\)/g,"").replace(/^7 /,"siete ");const alt=[full];const m=o.n.match(/\(([^)]*)\)/);if(m)alt.push(m[1].replace(/^antes\s+/i,""));
  const k=[];alt.forEach(x=>{const t=toks(x);if(t.length)k.push({s:t.join(" "),n:t.length,w:false})});
  k.slice().forEach(x=>x.s.split(" ").forEach(w=>{if(w.length>=4&&!GEN.has(w)&&!/^\d+$/.test(w))k.push({s:w,n:1,w:true})}));return k}
 let KEYS=null;
@@ -200,7 +200,7 @@ function findAll(text){
  cands.sort((a,b)=>b.score-a.score);
  const used=new Array(T.length).fill(false),got=new Map();
  cands.forEach(c=>{if(got.has(c.o.id))return;for(let j=c.i;j<c.i+c.L;j++)if(used[j])return;for(let j=c.i;j<c.i+c.L;j++)used[j]=true;got.set(c.o.id,{o:c.o,i:c.i})});
- const left=T.filter((w,j)=>!used[j]&&w.length>2);
+ const fw=new Set([...got.values()].flatMap(x=>toks(x.o.n)));const left=T.filter((w,j)=>!used[j]&&w.length>2&&!fw.has(w));
  return {found:[...got.values()].sort((a,b)=>a.i-b.i).map(x=>x.o),left}}
 $("mark").onclick=()=>{const txt=$("vt").value;if(!txt.trim())return;
  const {found,left}=findAll(txt);found.forEach(o=>{if(!S.sel.includes(o.id))S.sel.push(o.id)});
@@ -215,39 +215,54 @@ function setupMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecogn
   rec.onend=()=>{rec=null;m.classList.remove("on")};rec.onerror=()=>{};
   try{rec.start();m.classList.add("on")}catch(e){rec=null}}}
 
-/* ---------- optimizar ---------- */
+/* ---------- optimizar (con horarios de recepción) ---------- */
 const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
-function localOrder(list){/* vecino más cercano + 2-opt por distancia en línea recta */
- let rest=list.slice(),cur=DEP,ord=[];while(rest.length){let bi=0,bd=1e9;rest.forEach((o,i)=>{const d=hav(cur,o);if(d<bd){bd=d;bi=i}});cur=rest.splice(bi,1)[0];ord.push(cur)}
- const P=[DEP].concat(ord,[DEP]);let imp=true;
- while(imp){imp=false;for(let i=1;i<P.length-2;i++)for(let j=i+1;j<P.length-1;j++){const d=hav(P[i-1],P[i])+hav(P[j],P[j+1])-hav(P[i-1],P[j])-hav(P[i],P[j+1]);if(d>1e-6){P.splice(i,j-i+1,...P.slice(i,j+1).reverse());imp=true}}}
- return P.slice(1,-1)}
-async function osrmOrder(list){
- const pts=[DEP].concat(list,[DEP]),coords=pts.map(o=>o.lng+","+o.lat).join(";");
- const url="https://router.project-osrm.org/trip/v1/driving/"+coords+"?source=first&destination=last&roundtrip=false&overview=false";
+const toMin=s=>{if(!s)return null;const m=String(s).match(/(\d{1,2})[:.h]?(\d{2})?/);return m?(+m[1])*60+(+(m[2]||0)):null};
+const minTxt=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(Math.round(m%60)).padStart(2,"0");
+const winTxt=o=>o.d!=null&&o.h!=null?"Recibe de "+minTxt(o.d)+" a "+minTxt(o.h):o.d!=null?"Recibe desde las "+minTxt(o.d):o.h!=null?"Recibe hasta las "+minTxt(o.h):"";
+const nowMin=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
+/* tiempos de viaje en segundos: matriz de OSRM si la hay, si no estimación en línea recta */
+function dur(a,b){const M=S.mx;if(M&&M.ix[a.id]!=null&&M.ix[b.id]!=null)return M.d[M.ix[a.id]][M.ix[b.id]];
+ if(a.lat==null||b.lat==null)return 600;return hav(a,b)*1.4/28*3600}
+async function loadMatrix(objs){
+ const pts=[DEP].concat(objs.filter(o=>o.lat!=null));if(DEP.lat==null||pts.length<2)return false;
+ const url="https://router.project-osrm.org/table/v1/driving/"+pts.map(o=>o.lng+","+o.lat).join(";")+"?annotations=duration";
  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),15000);
- const r=await fetch(url,{signal:ctl.signal});clearTimeout(tm);if(!r.ok)throw new Error("http");const j=await r.json();if(j.code!=="Ok")throw new Error(j.code);
- const order=pts.map((o,i)=>({o,k:j.waypoints[i].waypoint_index})).sort((a,b)=>a.k-b.k).map(x=>x.o).slice(1,-1);
- const legs=j.trips[0].legs.map(l=>l.duration);return {order,legs}}
-function etas(order,legs){if(!legs&&(DEP.lat==null||order.some(o=>o.lat==null)))return {};const [h,m]=(S.dep||"10:00").split(":").map(Number);const d=new Date();d.setHours(h,m,0,0);let t=d.getTime();const out={};
- order.forEach((o,i)=>{const sec=legs?legs[i]:hav(i?order[i-1]:DEP,o)*1.4/30*3600;t+=sec*1000;out[o.id]=t;t+=STOP_MIN*60000});return out}
+ try{const r=await fetch(url,{signal:ctl.signal});clearTimeout(tm);const j=await r.json();if(j.code!=="Ok")return false;
+  const ix={};pts.forEach((o,i)=>ix[o.id]=i);S.mx={ix,d:j.durations};return true}catch(e){return false}}
+/* simula la ruta: llegada a cada cliente, esperas hasta que abran y retrasos */
+function sim(order,from,t0){let t=t0,prev=from,late=0,wait=0;const arr=[],wt=[];
+ order.forEach(o=>{t+=dur(prev,o)/60;let w=0;if(o.d!=null&&t<o.d){w=o.d-t;t=o.d}if(o.h!=null&&t>o.h)late+=t-o.h;arr.push(t);wt.push(w);wait+=w;t+=STOP_MIN;prev=o});
+ t+=dur(prev,DEP)/60;return {end:t,late,wait,arr,wt,cost:t+late*60}}
+function improve(order,from,t0){let best=order.slice(),bc=sim(best,from,t0).cost,imp=true,guard=0;
+ while(imp&&guard++<200){imp=false;const n=best.length;
+  for(let i=0;i<n&&!imp;i++)for(let j=0;j<n&&!imp;j++){if(i===j)continue;const c=best.slice();const [x]=c.splice(i,1);c.splice(j,0,x);const cc=sim(c,from,t0).cost;if(cc<bc-0.01){best=c;bc=cc;imp=true}}
+  for(let i=0;i<n-1&&!imp;i++)for(let j=i+1;j<n&&!imp;j++){const c=best.slice(0,i).concat(best.slice(i,j+1).reverse(),best.slice(j+1));const cc=sim(c,from,t0).cost;if(cc<bc-0.01){best=c;bc=cc;imp=true}}}
+ return best}
+function solve(list,from,t0){
+ const nn=key=>{let rest=list.slice(),p=from,o=[];while(rest.length){rest.sort((a,b)=>key(p,a)-key(p,b));p=rest.shift();o.push(p)}return o};
+ const starts=[nn((p,a)=>dur(p,a)),nn((p,a)=>(a.d||0)*60+dur(p,a)),list.slice().sort((a,b)=>(a.d||0)-(b.d||0)||a.i-b.i),list.slice().sort((a,b)=>a.i-b.i)];
+ for(let k=0;k<4;k++){const r=list.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}starts.push(r)}
+ let best=null,bc=1e18;starts.forEach(s=>{const o=improve(s,from,t0),c=sim(o,from,t0).cost;if(c<bc){bc=c;best=o}});return best}
+/* punto y hora de partida: el almacén a la hora de salida, o el último cliente entregado ahora mismo */
+function origin(){const done=S.ord.filter(id=>S.st[id]);if(!done.length)return {from:DEP,t0:toMin(S.dep||"10:00")};
+ const last=BY[done[done.length-1]];return {from:last.lat!=null?last:DEP,t0:Math.max(nowMin(),toMin(S.dep||"10:00"))}}
+function recompute(){const {from,t0}=origin();const todo=route().filter(o=>!S.st[o.id]);const r=sim(todo,from,t0);
+ const base=new Date();base.setHours(0,0,0,0);S.eta={};S.wait={};S.late={};
+ todo.forEach((o,i)=>{S.eta[o.id]=base.getTime()+r.arr[i]*60000;if(r.wt[i]>=1)S.wait[o.id]=Math.round(r.wt[i]);if(o.h!=null&&r.arr[i]>o.h)S.late[o.id]=Math.round(r.arr[i]-o.h)});
+ S.back=base.getTime()+r.end*60000}
 async function optimize(ids){
- const list=ids.map(id=>BY[id]);const geo=list.filter(o=>o.lat!=null&&o.lng!=null),nogeo=list.filter(o=>o.lat==null||o.lng==null);
- let order,legs=null,how;
- if(DEP.lat==null||geo.length<2){order=list.slice().sort((a,b)=>a.i-b.i);how="base";S.why="nogeo"}
- else{try{const r=await osrmOrder(geo);order=r.order;legs=r.legs;how="osrm"}catch(e){order=localOrder(geo);how="local"}
-  nogeo.forEach(o=>{let p=order.findIndex(x=>x.i>o.i);if(p<0)p=order.length;order.splice(p,0,o)});if(nogeo.length)legs=null}
- S.ord=order.map(o=>o.id);S.eta=etas(order,legs);S.opt=how;S.nogeo=nogeo.map(o=>o.n)}
+ const list=ids.map(id=>BY[id]);const ok=await loadMatrix(list.concat(S.ord.filter(id=>S.st[id]).map(id=>BY[id])));
+ const {from,t0}=origin();const order=list.length>1?solve(list,from,t0):list;
+ const done=S.ord.filter(id=>S.st[id]);S.ord=done.concat(order.map(o=>o.id));S.opt=ok?"osrm":"local";S.nogeo=list.filter(o=>o.lat==null).map(o=>o.n);recompute()}
 $("start").onclick=async()=>{const b=$("start");b.disabled=true;b.textContent="Calculando la mejor ruta…";
  const sel=new Set(S.sel);Object.keys(S.st).forEach(k=>{if(!sel.has(k)){delete S.st[k];delete S.tm[k]}});
- const done=S.ord.filter(id=>sel.has(id)&&S.st[id]),todo=S.sel.filter(id=>!S.st[id]);
- await optimize(todo);S.ord=done.concat(S.ord);S.pick=null;S.mode="run";fitted=false;save();show();window.scrollTo(0,0)};
+ S.ord=S.ord.filter(id=>sel.has(id)&&S.st[id]);const todo=S.sel.filter(id=>!S.st[id]);
+ await optimize(todo);S.pick=null;S.mode="run";fitted=false;save();show();window.scrollTo(0,0)};
 async function switchTo(mode){const b1=$("mopt"),b2=$("mbase");b1.disabled=b2.disabled=true;snap();
  const done=S.ord.filter(id=>S.st[id]),todo=S.ord.filter(id=>!S.st[id]);
- if(mode==="base"){const order=todo.map(id=>BY[id]).sort((a,b)=>a.i-b.i);S.ord=done.concat(order.map(o=>o.id));S.opt="base";S.why="pick";S.nogeo=[];
-  if(!done.length)S.eta=etas(order,null);else{const keep=S.dep,n=new Date();S.dep=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0");S.eta=etas(order,null);S.dep=keep}}
- else{const keep=S.dep;if(done.length){const n=new Date();S.dep=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0")}
-  b1.textContent="Calculando…";await optimize(todo);S.dep=keep;S.ord=done.concat(S.ord);b1.textContent="Ruta optimizada"}
+ if(mode==="base"){S.ord=done.concat(todo.map(id=>BY[id]).sort((a,b)=>a.i-b.i).map(o=>o.id));S.opt="base";S.why="pick";recompute()}
+ else{b1.textContent="Calculando…";await optimize(todo);b1.textContent="Ruta optimizada"}
  S.pick=null;save();b1.disabled=b2.disabled=false;drawRun()}
 $("mopt").onclick=()=>switchTo("opt");
 $("mbase").onclick=()=>switchTo("base");
@@ -261,23 +276,24 @@ function drawRun(){
  $("prog").textContent=done+" de "+r.length+" hechas";$("pbar").style.width=(r.length?done/r.length*100:0)+"%";
  const now=$("now");
  if(c<0){now.className="fin";now.innerHTML='<h2>Ruta terminada</h2><p>Vuelta al almacén. Abajo tienes las horas de entrega.</p><div class="acts"><a class="btn go" href="'+esc(nav(DEP))+'" target="_blank" rel="noopener">Volver al almacén</a></div>'}
- else{const o=r[c];now.className="";const eta=S.eta&&S.eta[o.id]?'<p>Llegada prevista: <b>'+hm(S.eta[o.id])+'</b></p>':'';
+ else{const o=r[c];now.className="";const eta=(S.eta&&S.eta[o.id]?'<p>Llegada prevista: <b>'+hm(S.eta[o.id])+'</b>'+(S.wait&&S.wait[o.id]?' (esperarías '+S.wait[o.id]+' min a que abra)':'')+'</p>':'')+(winTxt(o)?'<p><b>'+esc(winTxt(o))+'</b></p>':'');
   now.innerHTML='<div class="n">'+(c+1)+'</div><p>'+esc(o.t)+'</p><h2>'+esc(o.n)+'</h2><p>'+esc(o.a)+'</p>'+eta+(o.x?'<p><b>'+esc(o.x)+'</b></p>':'')+
   '<div class="acts"><a class="btn go" href="'+esc(nav(o))+'" target="_blank" rel="noopener">Ir con Google Maps</a><button data-v="d" data-id="'+esc(o.id)+'">Entregado</button><button data-v="x" data-id="'+esc(o.id)+'">No se entrega</button></div>'}
  $("mopt").setAttribute("aria-pressed",S.opt==="osrm"||S.opt==="local");$("mbase").setAttribute("aria-pressed",S.opt==="base");
  let w="";
  if(S.opt==="osrm")w+='<div class="msg">Ruta optimizada con distancias reales por carretera.</div>';
- else if(S.opt==="local")w+='<div class="msg">Sin conexión con el servidor de rutas: orden calculado por cercanía en línea recta. Pulsa «Optimizar otra vez» cuando tengas cobertura.</div>';
+ else if(S.opt==="local")w+='<div class="msg">Sin conexión con el servidor de rutas: tiempos calculados por distancia en línea recta. Pulsa «Ruta optimizada» cuando tengas cobertura.</div>';
+ if(S.back&&r.some(o=>!S.st[o.id]))w+='<div class="msg">Vuelta prevista al almacén: <b>'+hm(S.back)+'</b>.</div>';
  else if(S.opt==="base")w+='<div class="msg">'+(S.why==="nogeo"?"Ruta en el orden de la ruta base (faltan las posiciones de los clientes en el mapa).":"Ruta en el orden de la ruta base, por zonas. Pulsa «Ruta optimizada» para que la calcule por carretera.")+'</div>';
  if(S.nogeo&&S.nogeo.length)w+='<div class="msg">Sin posición en el mapa, colocados por zona: '+esc(S.nogeo.join(", "))+'.</div>';
- r.forEach(o=>{if(!S.st[o.id]&&/hasta las (\d{1,2}):(\d{2})/.test(o.x)&&S.eta[o.id]){const m=o.x.match(/hasta las (\d{1,2}):(\d{2})/),d=new Date(S.eta[o.id]);if(d.getHours()*60+d.getMinutes()>(+m[1])*60+(+m[2]))w+='<div class="msg"><b>Ojo:</b> llegarías a '+esc(o.n)+' a las '+hm(S.eta[o.id])+' y solo recibe hasta las '+m[1]+':'+m[2]+'. Tócalo en la lista y súbelo de puesto.</div>'}});
+ r.forEach(o=>{if(!S.st[o.id]&&S.late&&S.late[o.id])w+='<div class="msg"><b>Ojo:</b> llegarías a '+esc(o.n)+' a las '+hm(S.eta[o.id])+' y solo recibe hasta las '+minTxt(o.h)+'. '+(S.opt==="base"?"Súbelo de puesto o pulsa «Ruta optimizada».":"No hay forma de cuadrarlo con el resto de la ruta: súbelo de puesto o llámales.")+'</div>'});
  $("warn").innerHTML=w;
  const p=r.filter(o=>!S.st[o.id]);const nx=(c>=0?[r[c]].concat(p.filter(o=>o.id!==r[c].id)):[]).slice(0,10);const mp=$("mapsnext");
  if(nx.length){const dest=nx[nx.length-1],wp=nx.slice(0,-1);mp.href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="+encodeURIComponent(where(dest))+(wp.length?"&waypoints="+encodeURIComponent(wp.map(where).join("|")):"");mp.textContent="Abrir las próximas "+nx.length+" paradas en Google Maps";mp.style.visibility=""}else mp.style.visibility="hidden";
  let html="",last="";
  r.forEach((o,i)=>{if(o.t!==last&&S.opt==="base"){last=o.t;html+='<li class="tram">'+esc(o.t)+'</li>'}
-  const v=S.st[o.id],cl=i===c?"cur":v||"",eta=S.eta&&S.eta[o.id]?"≈ "+hm(S.eta[o.id]):"";
-  html+='<li class="'+cl+'"><button data-id="'+esc(o.id)+'"><span class="k">'+(i+1)+'</span><span><span class="t">'+esc(o.n)+'</span><span class="a">'+esc(o.a)+(o.x?' · '+esc(o.x):'')+'</span></span><span class="s">'+(v==="d"?(S.tm[o.id]?hm(S.tm[o.id]):"Hecha"):v==="x"?"No entregada":(i===c?"Ahora<br>":"")+eta)+'</span></button></li>'});
+  const v=S.st[o.id],cl=i===c?"cur":v||"",eta=S.eta&&S.eta[o.id]?"≈ "+hm(S.eta[o.id])+(S.late&&S.late[o.id]?" ⚠":""):"";
+  html+='<li class="'+cl+'"><button data-id="'+esc(o.id)+'"><span class="k">'+(i+1)+'</span><span><span class="t">'+esc(o.n)+'</span><span class="a">'+esc(o.a)+(winTxt(o)?' · '+esc(winTxt(o)):'')+(o.x?' · '+esc(o.x):'')+'</span></span><span class="s">'+(v==="d"?(S.tm[o.id]?hm(S.tm[o.id]):"Hecha"):v==="x"?"No entregada":(i===c?"Ahora<br>":"")+eta)+'</span></button></li>'});
  $("list").innerHTML=html;$("sumt").textContent=resumen();$("map").hidden=!!S.mapOff;$("showmap").textContent=S.mapOff?"Ver mapa":"Ocultar mapa";if(!S.mapOff){try{drawMap(false)}catch(x){}}
 }
 let geo={key:"",line:null,busy:""},fitted=false;
@@ -298,8 +314,8 @@ function drawMap(fit){if(!window.L)return;
  route().forEach((o,i)=>{if(o.lat==null)return;L.marker([o.lat,o.lng],{icon:icon(i+1,S.st[o.id]?"done":i===c?"now":""),zIndexOffset:i===c?2000:0}).addTo(layer).bindPopup((i+1)+". "+esc(o.n)+(S.eta&&S.eta[o.id]&&!S.st[o.id]?"<br>≈ "+hm(S.eta[o.id]):""))});
  if((fit||!fitted)&&pts.length){map.fitBounds(pts,{padding:[30,30]});fitted=true}setTimeout(()=>map.invalidateSize(),50)}
 $("showmap").onclick=()=>{const m=$("map");m.hidden=!m.hidden;S.mapOff=m.hidden;save();$("showmap").textContent=m.hidden?"Ver mapa":"Ocultar mapa";if(!m.hidden)drawMap(true)};
-function mark(id,v){snap();if(v)S.st[id]=v;else delete S.st[id];if(v==="d")S.tm[id]=Date.now();else delete S.tm[id];if(S.pick===id)S.pick=null;save();drawRun()}
-function move(id,d){snap();const i=S.ord.indexOf(id),j=i+d;if(i<0||j<0||j>=S.ord.length)return;[S.ord[i],S.ord[j]]=[S.ord[j],S.ord[i]];save();drawRun()}
+function mark(id,v){snap();if(v)S.st[id]=v;else delete S.st[id];if(v==="d")S.tm[id]=Date.now();else delete S.tm[id];if(S.pick===id)S.pick=null;try{recompute()}catch(x){}save();drawRun()}
+function move(id,d){snap();const i=S.ord.indexOf(id),j=i+d;if(i<0||j<0||j>=S.ord.length)return;[S.ord[i],S.ord[j]]=[S.ord[j],S.ord[i]];recompute();save();drawRun()}
 const dlg=$("dlg");
 function ask(q,opts){$("dq").textContent=q;const r=$("dr");r.innerHTML="";
  opts.forEach(([l,f])=>{const b=document.createElement("button");b.textContent=l;b.onclick=()=>{dlg.classList.remove("on");f&&f()};r.appendChild(b)});dlg.classList.add("on");r.firstChild.focus()}
