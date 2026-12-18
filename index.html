@@ -80,9 +80,10 @@ textarea,input[type=search],input[type=time]{font:inherit;font-size:16px;padding
 <div class="bar"><i id="pbar"></i></div>
 <p id="load">Cargando…</p>
 <section id="setup" hidden>
-<h2>Carga la lista de clientes</h2>
-<p>Por privacidad, la lista de clientes no está en internet: se guarda solo en este móvil. Elige el archivo <b>clientes.json</b> que te han pasado (por WhatsApp o correo).</p>
-<label class="btn" style="width:100%;border:2px solid var(--ink);border-radius:10px;min-height:52px;display:flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer;background:var(--red);color:#fff;border-color:var(--red)">Elegir archivo clientes.json<input id="file1" type="file" hidden></label>
+<h2>Contraseña de la ruta</h2>
+<p>La lista de clientes está cerrada con contraseña. Escríbela una vez y quedará guardada en este móvil.</p>
+<form id="pwf"><input id="pw" type="password" autocomplete="current-password" placeholder="Contraseña" style="width:100%;font:inherit;font-size:16px;padding:12px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink)">
+<button type="submit" style="width:100%;margin-top:10px;background:var(--red);color:#fff;border-color:var(--red)">Entrar</button></form>
 <p id="serr" class="note" aria-live="polite"></p>
 </section>
 
@@ -95,7 +96,6 @@ textarea,input[type=search],input[type=time]{font:inherit;font-size:16px;padding
 <input id="q" type="search" placeholder="Buscar cliente o calle" autocomplete="off">
 <div class="row"><button id="all">Marcar todos</button><button id="none">Quitar todos</button></div>
 <ol id="plist"></ol>
-<p class="note">¿Te han pasado una lista de clientes nueva? <label style="color:var(--red);font-weight:700;cursor:pointer;text-decoration:underline">Cargar clientes.json<input id="file2" type="file" hidden></label> <span id="lres" aria-live="polite"></span></p>
 <div class="go-bar"><button id="start" disabled>Hacer ruta</button></div>
 </section>
 
@@ -136,23 +136,32 @@ let S={mode:"prep",sel:[],ord:[],st:{},pick:null,tm:{},days:[],eta:{},dep:"10:00
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function snap(){hist.push(JSON.stringify(S));if(hist.length>50)hist.shift()}
 
+/* lista de clientes cifrada (AES-GCM con contraseña) */
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function decrypt(enc,pw){const salt=b64(enc.salt),iv=b64(enc.iv),ct=b64(enc.data);
+ const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+ const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:enc.iter||310000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+ const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,ct);return JSON.parse(new TextDecoder().decode(pt))}
+let ENC=null;
 async function init(){
- let data=null;try{data=JSON.parse(localStorage.getItem(KEY+".data"))}catch(e){}
- if(!data){$("load").hidden=true;$("setup").hidden=false;return}
- useData(data);
+ let cached=null;try{cached=JSON.parse(localStorage.getItem(KEY+".data"))}catch(e){}
+ try{const r=await fetch("clientes.enc.json?v="+Date.now(),{cache:"no-store"});if(r.ok)ENC=await r.json()}catch(e){}
+ const pw=localStorage.getItem(KEY+".pw");
+ if(ENC&&pw){try{const d=await decrypt(ENC,pw);localStorage.setItem(KEY+".data",JSON.stringify(d));useData(d);return}catch(e){localStorage.removeItem(KEY+".pw")}}
+ if(!ENC&&cached){useData(cached);return}  /* sin conexión: usa la última lista guardada */
+ $("load").hidden=true;$("setup").hidden=false;if(!ENC)$("serr").textContent="No se pudo descargar la lista de clientes. Comprueba la conexión y vuelve a abrir la app.";
 }
+$("pwf").addEventListener("submit",async e=>{e.preventDefault();const pw=$("pw").value;if(!pw||!ENC)return;$("serr").textContent="Comprobando…";
+ try{const d=await decrypt(ENC,pw);localStorage.setItem(KEY+".pw",pw);localStorage.setItem(KEY+".data",JSON.stringify(d));$("pw").value="";$("serr").textContent="";useData(d)}
+ catch(x){$("serr").textContent="Contraseña incorrecta."}});
 function useData(data){
  DEP={id:"alm",n:data.almacen.nombre,a:data.almacen.direccion,lat:data.almacen.lat,lng:data.almacen.lng};
  ALL=data.clientes.map((c,i)=>({id:String(c.id),n:c.nombre,a:c.direccion,t:c.zona||"",x:c.nota||"",lat:c.lat,lng:c.lng,i}));
- BY={};ALL.forEach(o=>BY[o.id]=o);
+ BY={};ALL.forEach(o=>BY[o.id]=o);KEYS=null;
  try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&o.sel)S=Object.assign(S,o)}catch(e){}
  S.sel=S.sel.filter(id=>BY[id]);S.ord=S.ord.filter(id=>BY[id]);
  $("dep").value=S.dep||"10:00";$("load").hidden=true;$("setup").hidden=true;show();setupMic();
 }
-function readList(file,done){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.almacen||!Array.isArray(d.clientes))throw 0;
-  localStorage.setItem(KEY+".data",JSON.stringify(d));done(null,d)}catch(e){done("Ese archivo no es una lista de clientes válida.")}};r.readAsText(file)}
-$("file1").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;readList(f,(err,d)=>{if(err){$("serr").textContent=err;return}useData(d)})});
-$("file2").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;readList(f,(err,d)=>{$("lres").textContent=err||"Lista actualizada: "+d.clientes.length+" clientes.";if(!err){useData(d)}});e.target.value=""});
 function show(){$("prep").hidden=S.mode!=="prep";$("run").hidden=S.mode!=="run";S.mode==="prep"?drawPrep():drawRun()}
 
 /* ---------- pedidos de hoy ---------- */

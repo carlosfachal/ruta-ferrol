@@ -1,5 +1,5 @@
 // Guarda la app para que abra aunque no haya cobertura. La lista de clientes no se descarga de internet: está guardada en el móvil.
-const C="ruta-ferrol-v2";
+const C="ruta-ferrol-v3";
 const FILES=["./","./index.html","./manifest.json","./icon-192.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});

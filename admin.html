@@ -35,12 +35,15 @@ input{font:inherit;width:100%;padding:6px 8px;border:1px solid var(--ink);border
 <body>
 <main>
 <h1>Clientes y mapa</h1>
-<p class="mut">Herramienta para preparar la lista de clientes. Abre tu archivo clientes.json, haz los cambios y pulsa «Descargar clientes.json». Ese archivo es el que pasas por WhatsApp a quien use la app. La lista no se sube a ningún sitio: se queda en este ordenador.</p>
+<p class="mut">Herramienta para cambiar la lista de clientes. Ábrela con la contraseña, haz los cambios y pulsa «Descargar para GitHub». Sube ese archivo (clientes.enc.json) a GitHub y la app de todos se actualiza sola. En GitHub la lista va cerrada con la contraseña: sin ella no se puede leer.</p>
+<div class="bar"><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" style="max-width:260px"><input id="pw2" type="password" placeholder="Repite la contraseña (solo al guardar)" autocomplete="new-password" style="max-width:300px">
+<button id="openenc">Abrir la lista publicada</button></div>
 <div class="bar">
 <button id="geo" class="pri">Buscar en el mapa las posiciones que faltan</button>
 <button id="add">Añadir cliente</button>
-<button id="dl" class="pri">Descargar clientes.json</button>
-<label class="btnl"><input id="open" type="file" hidden>Abrir clientes.json</label>
+<button id="dlenc" class="pri">Descargar para GitHub (cifrado)</button>
+<button id="dl">Copia sin cifrar (solo para ti)</button>
+<label class="btnl"><input id="open" type="file" hidden>Abrir archivo clientes.json</label>
 </div>
 <p id="log" aria-live="polite"></p>
 <div class="grid"><ul id="rows"></ul><div id="map"></div></div>
@@ -55,7 +58,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let D=null,sel=null,map,layer,editing=null;
 const saveDraft=()=>{try{localStorage.setItem(DRAFT,JSON.stringify(D))}catch(e){}};
 function load(){try{D=JSON.parse(localStorage.getItem(DRAFT))}catch(e){}
- if(!D){$("log").textContent="Pulsa «Abrir clientes.json» y elige tu archivo de clientes.";return}draw()}
+ if(!D){$("log").textContent="Escribe la contraseña y pulsa «Abrir la lista publicada», o abre tu archivo clientes.json.";return}draw()}
 $("open").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.almacen||!Array.isArray(d.clientes))throw 0;D=d;editing=null;saveDraft();draw();$("log").textContent="Abierto: "+d.clientes.length+" clientes."}catch(x){$("log").textContent="Ese archivo no es una lista de clientes válida."}};r.readAsText(f);e.target.value=""});
 const items=()=>[Object.assign({id:"alm",_dep:true},D.almacen)].concat(D.clientes);
 function draw(){
@@ -101,7 +104,25 @@ $("rows").addEventListener("click",async e=>{const b=e.target.closest("button[da
  if(a==="del"&&confirmDel(c)){D.clientes.splice(idx,1);saveDraft();draw()}});
 function confirmDel(c){return window.confirm?window.confirm("¿Borrar "+c.nombre+" de la lista?"):true}
 $("add").onclick=()=>{if(!D)return;const id="n"+Date.now();D.clientes.push({id,nombre:"Cliente nuevo",direccion:", Ferrol, A Coruña",zona:"",nota:"",lat:null,lng:null});editing=id;sel=id;saveDraft();draw();document.querySelector('#rows li[data-id="'+id+'"]').scrollIntoView()};
-$("dl").onclick=()=>{if(!D)return;const blob=new Blob([JSON.stringify(D,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="clientes.json";document.body.appendChild(a);a.click();a.remove();$("log").textContent="Descargado clientes.json. Pásalo por WhatsApp a quien use la app y que lo cargue en «Cargar clientes.json»."};
+$("dl").onclick=()=>{if(!D)return;const blob=new Blob([JSON.stringify(D,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="clientes.json";document.body.appendChild(a);a.click();a.remove();$("log").textContent="Descargada tu copia sin cifrar. Guárdala en un sitio seguro y NO la subas a GitHub."};
+
+/* cifrado */
+const enc64=u=>btoa(String.fromCharCode(...u));const dec64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function keyFrom(pw,salt,use){const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,[use])}
+$("openenc").onclick=async()=>{const pw=$("pw").value;if(!pw){$("log").textContent="Escribe la contraseña.";return}
+ try{const r=await fetch("clientes.enc.json?v="+Date.now(),{cache:"no-store"});if(!r.ok)throw "nofile";const e=await r.json();
+  const k=await keyFrom(pw,dec64(e.salt),"decrypt");const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:dec64(e.iv)},k,dec64(e.data));
+  D=JSON.parse(new TextDecoder().decode(pt));editing=null;saveDraft();draw();$("log").textContent="Lista publicada abierta: "+D.clientes.length+" clientes."}
+ catch(x){$("log").textContent=x==="nofile"?"Todavía no hay ninguna lista publicada en GitHub. Abre tu archivo clientes.json.":"Contraseña incorrecta."}};
+$("dlenc").onclick=async()=>{if(!D)return;const pw=$("pw").value,pw2=$("pw2").value;
+ if(pw.length<12){$("log").textContent="La contraseña tiene que tener al menos 12 caracteres (mejor 3 o 4 palabras seguidas).";return}
+ if(pw!==pw2){$("log").textContent="Las dos contraseñas no coinciden. Escríbela otra vez en «Repite la contraseña».";return}
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const k=await keyFrom(pw,salt,"encrypt");
+ const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},k,new TextEncoder().encode(JSON.stringify(D))));
+ const out={v:1,iter:310000,salt:enc64(salt),iv:enc64(iv),data:enc64(ct)};
+ const blob=new Blob([JSON.stringify(out)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="clientes.enc.json";document.body.appendChild(a);a.click();a.remove();
+ $("pw2").value="";$("log").textContent="Descargado clientes.enc.json. Súbelo a GitHub y la app se actualizará sola en todos los móviles."};
 load();
 }
 </script>
