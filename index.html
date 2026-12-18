@@ -65,7 +65,7 @@ textarea,input[type=search],input[type=time]{font:inherit;font-size:16px;padding
 #list li.x .t,#list li.x .k{color:var(--mut);font-style:italic}
 #map{height:340px;border-radius:12px;margin:0 0 16px;border:1px solid var(--line)}
 .pin{background:var(--red);color:#fff;border:2px solid #fff;border-radius:50%;width:28px!important;height:28px!important;display:flex;align-items:center;justify-content:center;font:700 13px system-ui;box-shadow:0 1px 4px rgb(0 0 0/.4)}
-.pin.done{background:#888}.pin.home{background:#111}
+.pin.done{background:#888}.pin.now{background:#111;border-color:#e4002b;transform:scale(1.25)}.pin.home{background:#111}
 #sumt{white-space:pre-wrap;font-size:14px;background:var(--card);border-radius:10px;padding:12px;margin:0}
 #dlg{position:fixed;inset:0;background:rgb(0 0 0/.5);display:none;align-items:flex-end;justify-content:center;padding:16px;z-index:1000}
 #dlg.on{display:flex}#dlg>div{background:var(--bg);border-radius:16px;padding:18px;max-width:420px;width:100%}
@@ -109,7 +109,7 @@ textarea,input[type=search],input[type=time]{font:inherit;font-size:16px;padding
 <button id="undo">Deshacer</button><button id="edit">Cambiar pedidos</button>
 <button id="reset" class="wide">Empezar día nuevo</button>
 </div>
-<div id="map" hidden></div>
+<div id="map"></div>
 <h3>Ruta de hoy · toca un cliente para cambiarlo o moverlo</h3>
 <ol id="list"></ol>
 <section style="margin-top:24px"><h3>Horas de entrega</h3><pre id="sumt"></pre>
@@ -241,7 +241,7 @@ async function optimize(ids){
 $("start").onclick=async()=>{const b=$("start");b.disabled=true;b.textContent="Calculando la mejor ruta…";
  const sel=new Set(S.sel);Object.keys(S.st).forEach(k=>{if(!sel.has(k)){delete S.st[k];delete S.tm[k]}});
  const done=S.ord.filter(id=>sel.has(id)&&S.st[id]),todo=S.sel.filter(id=>!S.st[id]);
- await optimize(todo);S.ord=done.concat(S.ord);S.pick=null;S.mode="run";save();show();window.scrollTo(0,0)};
+ await optimize(todo);S.ord=done.concat(S.ord);S.pick=null;S.mode="run";fitted=false;save();show();window.scrollTo(0,0)};
 async function switchTo(mode){const b1=$("mopt"),b2=$("mbase");b1.disabled=b2.disabled=true;snap();
  const done=S.ord.filter(id=>S.st[id]),todo=S.ord.filter(id=>!S.st[id]);
  if(mode==="base"){const order=todo.map(id=>BY[id]).sort((a,b)=>a.i-b.i);S.ord=done.concat(order.map(o=>o.id));S.opt="base";S.why="pick";S.nogeo=[];
@@ -278,17 +278,26 @@ function drawRun(){
  r.forEach((o,i)=>{if(o.t!==last&&S.opt==="base"){last=o.t;html+='<li class="tram">'+esc(o.t)+'</li>'}
   const v=S.st[o.id],cl=i===c?"cur":v||"",eta=S.eta&&S.eta[o.id]?"≈ "+hm(S.eta[o.id]):"";
   html+='<li class="'+cl+'"><button data-id="'+esc(o.id)+'"><span class="k">'+(i+1)+'</span><span><span class="t">'+esc(o.n)+'</span><span class="a">'+esc(o.a)+(o.x?' · '+esc(o.x):'')+'</span></span><span class="s">'+(v==="d"?(S.tm[o.id]?hm(S.tm[o.id]):"Hecha"):v==="x"?"No entregada":(i===c?"Ahora<br>":"")+eta)+'</span></button></li>'});
- $("list").innerHTML=html;$("sumt").textContent=resumen();if(!$("map").hidden)drawMap();
+ $("list").innerHTML=html;$("sumt").textContent=resumen();$("map").hidden=!!S.mapOff;$("showmap").textContent=S.mapOff?"Ver mapa":"Ocultar mapa";if(!S.mapOff){try{drawMap(false)}catch(x){}}
 }
-function drawMap(){if(!window.L)return;
+let geo={key:"",line:null,busy:""},fitted=false;
+function drawMap(fit){if(!window.L)return;
  if(!map){map=L.map("map");L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map)}
- if(layer)layer.remove();layer=L.layerGroup().addTo(map);const pts=[];
+ if(layer)layer.remove();layer=L.layerGroup().addTo(map);
  const icon=(txt,cls)=>L.divIcon({className:"",html:'<div class="pin '+cls+'">'+txt+'</div>',iconSize:[28,28],iconAnchor:[14,14]});
- if(DEP.lat!=null){L.marker([DEP.lat,DEP.lng],{icon:icon("⌂","home")}).addTo(layer).bindPopup(esc(DEP.n));pts.push([DEP.lat,DEP.lng])}
- route().forEach((o,i)=>{if(o.lat==null)return;const ll=[o.lat,o.lng];pts.push(ll);L.marker(ll,{icon:icon(i+1,S.st[o.id]?"done":"")}).addTo(layer).bindPopup((i+1)+". "+esc(o.n))});
- if(pts.length>1)L.polyline(pts,{color:"#e4002b",weight:3,opacity:.6}).addTo(layer);
- if(pts.length)map.fitBounds(pts,{padding:[30,30]});setTimeout(()=>map.invalidateSize(),50)}
-$("showmap").onclick=()=>{const m=$("map");m.hidden=!m.hidden;$("showmap").textContent=m.hidden?"Ver mapa":"Ocultar mapa";if(!m.hidden)drawMap()};
+ const stops=route().filter(o=>o.lat!=null),pts=[];
+ if(DEP.lat!=null)pts.push([DEP.lat,DEP.lng]);stops.forEach(o=>pts.push([o.lat,o.lng]));if(DEP.lat!=null&&stops.length)pts.push([DEP.lat,DEP.lng]);
+ const key=pts.map(p=>p[1].toFixed(5)+","+p[0].toFixed(5)).join(";");
+ if(geo.key===key&&geo.line)L.polyline(geo.line,{color:"#e4002b",weight:5,opacity:.75}).addTo(layer);
+ else if(pts.length>1){L.polyline(pts,{color:"#e4002b",weight:3,opacity:.5,dashArray:"6 8"}).addTo(layer);
+  if(geo.busy!==key&&pts.length<=100){geo.busy=key;
+   fetch("https://router.project-osrm.org/route/v1/driving/"+key+"?overview=full&geometries=geojson").then(r=>r.json()).then(j=>{
+    if(j.code==="Ok"){geo={key,line:j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]),busy:""};if(!$("map").hidden)drawMap(false)}}).catch(()=>{geo.busy=""})}}
+ if(DEP.lat!=null)L.marker([DEP.lat,DEP.lng],{icon:icon("⌂","home"),zIndexOffset:1000}).addTo(layer).bindPopup(esc(DEP.n));
+ const c=cur();
+ route().forEach((o,i)=>{if(o.lat==null)return;L.marker([o.lat,o.lng],{icon:icon(i+1,S.st[o.id]?"done":i===c?"now":""),zIndexOffset:i===c?2000:0}).addTo(layer).bindPopup((i+1)+". "+esc(o.n)+(S.eta&&S.eta[o.id]&&!S.st[o.id]?"<br>≈ "+hm(S.eta[o.id]):""))});
+ if((fit||!fitted)&&pts.length){map.fitBounds(pts,{padding:[30,30]});fitted=true}setTimeout(()=>map.invalidateSize(),50)}
+$("showmap").onclick=()=>{const m=$("map");m.hidden=!m.hidden;S.mapOff=m.hidden;save();$("showmap").textContent=m.hidden?"Ver mapa":"Ocultar mapa";if(!m.hidden)drawMap(true)};
 function mark(id,v){snap();if(v)S.st[id]=v;else delete S.st[id];if(v==="d")S.tm[id]=Date.now();else delete S.tm[id];if(S.pick===id)S.pick=null;save();drawRun()}
 function move(id,d){snap();const i=S.ord.indexOf(id),j=i+d;if(i<0||j<0||j>=S.ord.length)return;[S.ord[i],S.ord[j]]=[S.ord[j],S.ord[i]];save();drawRun()}
 const dlg=$("dlg");
