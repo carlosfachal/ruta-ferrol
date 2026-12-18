@@ -172,19 +172,31 @@ $("plist").addEventListener("change",e=>{const c=e.target.closest("input[data-id
 $("all").onclick=()=>{S.sel=ALL.map(o=>o.id);save();drawPrep()};
 $("none").onclick=()=>{S.sel=[];save();drawPrep()};
 
-/* marcar por voz o texto */
-const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\(.*?\)/g," ").replace(/[^a-z0-9ñ ]+/g," ").replace(/\b(bar|cafe|cafeteria|restaurante|meson|hotel|el|la|los|las|o|a|de|do|da)\b/g," ").replace(/\s+/g," ").trim();
+/* marcar por voz o texto: busca todos los nombres dentro de la frase, aunque no haya comas */
+const STOP=new Set(["bar","cafe","cafeteria","restaurante","meson","el","la","los","las","o","a","de","do","da","del","y","e","tambien","al","en","un","una","pon","marca","hoy","clientes","cliente","pedido","pedidos","tiene","tienen"]);
+const GEN=new Set(["casa","gran","club","campo","bodega","naron","ferrol","antes","herencia","baco","circulo","mercantil","asador","vivir","maneras","fuego","coffee","doces","illas"]);
+const toks=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9ñ ]+/g," ").split(/\s+/).filter(w=>w&&!STOP.has(w));
 const grams=s=>{const g=new Set(),t=" "+s+" ";for(let i=0;i<t.length-1;i++)g.add(t.slice(i,i+2));return g};
-function keysOf(o){const alt=[o.n];const m=o.n.match(/\((.*?)\)/);if(m)alt.push(m[1]);const k=alt.map(norm).filter(Boolean);
- k.slice().forEach(x=>x.split(" ").forEach(w=>{if(w.length>=4&&!["naron","ferrol","cafe"].includes(w))k.push(w)}));return k}
-function best(chunk){const c=norm(chunk);if(!c)return null;const gc=grams(c);let top=null,ts=0;
- ALL.forEach(o=>keysOf(o).forEach(k=>{let s;if(k===c)s=2;else if(k.includes(c)||c.includes(k))s=1.2;else{const gk=grams(k);let n=0;gc.forEach(x=>{if(gk.has(x))n++});s=2*n/(gc.size+gk.size)}
-  if(s>ts){ts=s;top=o}}));return ts>=0.55?top:null}
+const dice=(a,b)=>{if(a===b)return 1;const ga=grams(a),gb=grams(b);let n=0;ga.forEach(x=>{if(gb.has(x))n++});return 2*n/(ga.size+gb.size)};
+function keysOf(o){const full=o.n.replace(/\(.*?\)/g,"").replace(/^7 /,"siete ");const alt=[full];const m=o.n.match(/\(([^)]*)\)/);if(m&&!/^antes/i.test(m[1]))alt.push(m[1]);
+ const k=[];alt.forEach(x=>{const t=toks(x);if(t.length)k.push({s:t.join(" "),n:t.length,w:false})});
+ k.slice().forEach(x=>x.s.split(" ").forEach(w=>{if(w.length>=4&&!GEN.has(w)&&!/^\d+$/.test(w))k.push({s:w,n:1,w:true})}));return k}
+let KEYS=null;
+function findAll(text){
+ if(!KEYS)KEYS=ALL.map(o=>({o,k:keysOf(o)}));
+ const T=toks(text),cands=[];
+ for(let i=0;i<T.length;i++)for(let L=1;L<=4&&i+L<=T.length;L++){const ch=T.slice(i,i+L).join(" ");
+  KEYS.forEach(({o,k})=>k.forEach(key=>{const s=dice(ch,key.s);const need=key.w?(ch.length<=5?0.9:0.75):0.7;
+   if(s>=need)cands.push({i,L,o,score:s+(key.w?0:0.3)+Math.min(L,key.n)*0.05-0.2*Math.max(0,L-key.n)})}))}
+ cands.sort((a,b)=>b.score-a.score);
+ const used=new Array(T.length).fill(false),got=new Map();
+ cands.forEach(c=>{if(got.has(c.o.id))return;for(let j=c.i;j<c.i+c.L;j++)if(used[j])return;for(let j=c.i;j<c.i+c.L;j++)used[j]=true;got.set(c.o.id,{o:c.o,i:c.i})});
+ const left=T.filter((w,j)=>!used[j]&&w.length>2);
+ return {found:[...got.values()].sort((a,b)=>a.i-b.i).map(x=>x.o),left}}
 $("mark").onclick=()=>{const txt=$("vt").value;if(!txt.trim())return;
- const parts=txt.split(/,|;|\.|\n|\by\b|\be\b|\btambien\b|\btambién\b/i).map(s=>s.trim()).filter(Boolean);
- const ok=[],bad=[];parts.forEach(p=>{const o=best(p);if(o){if(!S.sel.includes(o.id))S.sel.push(o.id);if(!ok.includes(o.n))ok.push(o.n)}else bad.push(p)});
- save();drawPrep();$("vres").textContent=(ok.length?"Marcados: "+ok.join(", ")+".":"")+(bad.length?" No encontrados: "+bad.join(", ")+". Búscalos abajo.":"");
- if(ok.length)$("vt").value=""};
+ const {found,left}=findAll(txt);found.forEach(o=>{if(!S.sel.includes(o.id))S.sel.push(o.id)});
+ save();drawPrep();$("vres").textContent=(found.length?"Marcados ("+found.length+"): "+found.map(o=>o.n).join(", ")+".":"No he reconocido ningún cliente.")+(left.length?" Palabras que no entiendo: «"+left.join(" ")+"». Si falta alguno, búscalo abajo.":"");
+ if(found.length)$("vt").value=""};
 function setupMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
  const m=$("mic");m.hidden=false;let rec=null,base="";
  m.onclick=()=>{if(rec){rec.stop();return}
